@@ -42,7 +42,7 @@ class RemoveListOverlap
         $removed = 0;
         $deliveryIds = collect();
 
-        $this->overlapping($target, $reference)
+        $this->query($target, $reference)
             ->select('id')
             ->chunkById(self::CHUNK, function (Collection $contacts) use (&$removed, &$deliveryIds): void {
                 $ids = $contacts->pluck('id');
@@ -70,7 +70,21 @@ class RemoveListOverlap
      */
     public function count(ContactList $target, ContactList $reference): int
     {
-        return $this->overlapping($target, $reference)->count();
+        return $this->query($target, $reference)->count();
+    }
+
+    /**
+     * The email addresses running handle() would remove right now, in
+     * alphabetical order and capped at $limit so a huge overlap stays cheap.
+     *
+     * @return Collection<int, string>
+     */
+    public function emails(ContactList $target, ContactList $reference, int $limit = 100): Collection
+    {
+        return $this->query($target, $reference)
+            ->orderBy('email')
+            ->limit($limit)
+            ->pluck('email');
     }
 
     /**
@@ -78,7 +92,7 @@ class RemoveListOverlap
      *
      * @return HasMany<Contact, ContactList>
      */
-    private function overlapping(ContactList $target, ContactList $reference): HasMany
+    public function query(ContactList $target, ContactList $reference): HasMany
     {
         return $target->contacts()
             ->whereIn('email', $reference->contacts()->select('email'));

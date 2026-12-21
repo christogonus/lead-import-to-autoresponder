@@ -3,6 +3,7 @@
 use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\ExportContactListController;
 use App\Http\Controllers\ExportDeliveryFailuresController;
+use App\Http\Controllers\ExportListOverlapController;
 use App\Http\Controllers\ExportPersonalDataController;
 use App\Http\Controllers\OAuthController;
 use App\Http\Middleware\EnsureTeamIsSubscribed;
@@ -45,6 +46,7 @@ Route::prefix('{current_team}')
         Route::livewire('lists', 'pages::lists.index')->name('lists.index');
         Route::livewire('lists/{contactList}', 'pages::lists.show')->name('lists.show');
         Route::get('lists/{contactList}/export', ExportContactListController::class)->name('lists.export');
+        Route::get('lists/{contactList}/overlap/{reference}/export', ExportListOverlapController::class)->name('lists.overlap.export');
 
         Route::livewire('deliveries', 'pages::deliveries.index')->name('deliveries.index');
         Route::get('deliveries/{delivery}/failures/export', ExportDeliveryFailuresController::class)->name('deliveries.failures.export');

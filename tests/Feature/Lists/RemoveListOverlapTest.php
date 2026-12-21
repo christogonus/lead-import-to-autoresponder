@@ -51,6 +51,73 @@ test('removing the overlap deletes this list\'s contacts that are also on the ot
         ->toBe(['a@example.com', 'b@example.com', 'c@example.com']);
 });
 
+test('the overlap dialog lists the overlapping email addresses', function () {
+    $user = User::factory()->create();
+    $listA = overlapTestList($user, 'List A', ['a@example.com', 'b@example.com', 'c@example.com']);
+    $listB = overlapTestList($user, 'List B', ['c@example.com', 'b@example.com', 'd@example.com']);
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::lists.show', ['contactList' => $listB])
+        ->set('overlapListId', $listA->id)
+        ->assertSet('overlapEmails', collect(['b@example.com', 'c@example.com']))
+        ->assertSeeHtml('data-test="overlap-emails"')
+        ->assertSeeInOrder(['b@example.com', 'c@example.com'])
+        ->assertDontSeeHtml('data-test="overlap-emails-more"');
+});
+
+test('the overlapping emails are listed alphabetically up to the limit', function () {
+    $user = User::factory()->create();
+    $emails = collect(range(1, 3))->map(fn (int $i) => "person{$i}@example.com")->all();
+    $listA = overlapTestList($user, 'List A', $emails);
+    $listB = overlapTestList($user, 'List B', $emails);
+
+    expect(app(RemoveListOverlap::class)->emails($listB, $listA, 2)->all())
+        ->toBe(['person1@example.com', 'person2@example.com']);
+});
+
+test('the overlap dialog links to a csv of every overlapping contact', function () {
+    $user = User::factory()->create();
+    $listA = overlapTestList($user, 'List A', ['a@example.com']);
+    $listB = overlapTestList($user, 'List B', ['a@example.com']);
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::lists.show', ['contactList' => $listB])
+        ->set('overlapListId', $listA->id)
+        ->assertSee(route('lists.overlap.export', [$listB, $listA]));
+});
+
+test('the overlap downloads as a csv of the contacts that would be removed', function () {
+    $user = User::factory()->create();
+    $listA = overlapTestList($user, 'Webinar', ['a@example.com', 'b@example.com']);
+    $listB = overlapTestList($user, 'Launch', ['b@example.com', 'a@example.com', 'c@example.com']);
+    $listB->contacts()->where('email', 'b@example.com')->update(['first_name' => 'Grace', 'last_name' => 'Hopper']);
+
+    $response = $this->actingAs($user)->get(route('lists.overlap.export', [$listB, $listA]));
+
+    $response->assertOk()
+        ->assertDownload('launch-webinar-overlap.csv')
+        ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+
+    $rows = array_map(str_getcsv(...), preg_split('/\R/', trim($response->streamedContent())));
+
+    expect($rows[0])->toBe(['First Name', 'Last Name', 'Email', 'Phone', 'Country'])
+        ->and(collect($rows)->skip(1)->pluck(2)->sort()->values()->all())->toBe(['a@example.com', 'b@example.com'])
+        ->and(collect($rows)->firstWhere(2, 'b@example.com'))->toMatchArray([0 => 'Grace', 1 => 'Hopper']);
+});
+
+test('the overlap csv cannot compare against another team\'s list or the list itself', function (string $which) {
+    $user = User::factory()->create();
+    $listB = overlapTestList($user, 'List B', ['a@example.com']);
+
+    $reference = $which === 'same list' ? $listB : ContactList::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('lists.overlap.export', [$listB, $reference]))
+        ->assertStatus($which === 'same list' ? 404 : 403);
+})->with(['same list', 'another team']);
+
 test('the overlap dialog offers the team\'s other lists to compare against', function () {
     $user = User::factory()->create();
     $listA = overlapTestList($user, 'List A', ['a@example.com']);

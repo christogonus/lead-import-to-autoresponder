@@ -105,6 +105,9 @@ new #[Title('List')] class extends Component
     /** The other list whose addresses are removed from this one. */
     public ?int $overlapListId = null;
 
+    /** How many overlapping email addresses the overlap dialog lists. */
+    private const OVERLAP_EMAIL_LIMIT = 100;
+
     public function mount(ContactList $contactList): void
     {
         Gate::authorize('view', $contactList);
@@ -760,6 +763,26 @@ new #[Title('List')] class extends Component
     }
 
     /**
+     * The email addresses on both lists, so they can be checked before removal.
+     * Capped at OVERLAP_EMAIL_LIMIT; overlapCount says how many there are in all.
+     *
+     * @return Collection<int, string>
+     */
+    #[Computed]
+    public function overlapEmails(): Collection
+    {
+        $reference = $this->overlapListId
+            ? $this->overlapCandidates->firstWhere('id', $this->overlapListId)
+            : null;
+
+        if ($reference === null || ! $this->overlapCount) {
+            return collect();
+        }
+
+        return app(RemoveListOverlap::class)->emails($this->contactList, $reference, self::OVERLAP_EMAIL_LIMIT);
+    }
+
+    /**
      * @return Collection<int, Integration>
      */
     #[Computed]
@@ -1162,6 +1185,31 @@ new #[Title('List')] class extends Component
                             ['count' => number_format($this->overlapCount)],
                         ) }}
                     </flux:text>
+
+                    @if ($this->overlapEmails->isNotEmpty())
+                        <div>
+                            <ul class="max-h-60 overflow-y-auto rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300" aria-label="{{ __('Overlapping email addresses') }}" data-test="overlap-emails">
+                                @foreach ($this->overlapEmails as $email)
+                                    <li class="truncate py-0.5">{{ $email }}</li>
+                                @endforeach
+                            </ul>
+
+                            <div class="mt-1 flex flex-wrap items-center justify-between gap-2">
+                                @if ($this->overlapCount > $this->overlapEmails->count())
+                                    <flux:text class="text-xs text-zinc-500 dark:text-zinc-400" data-test="overlap-emails-more">
+                                        {{ __('Showing the first :shown of :total.', [
+                                            'shown' => number_format($this->overlapEmails->count()),
+                                            'total' => number_format($this->overlapCount),
+                                        ]) }}
+                                    </flux:text>
+                                @endif
+
+                                <flux:button size="sm" variant="ghost" icon="arrow-down-tray" class="ms-auto" :href="route('lists.overlap.export', [$contactList, $this->overlapListId])" data-test="overlap-export">
+                                    {{ __('Download all as CSV') }}
+                                </flux:button>
+                            </div>
+                        </div>
+                    @endif
                 @endif
             @endif
 
