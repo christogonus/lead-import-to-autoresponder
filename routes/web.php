@@ -35,6 +35,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/privacy/export', ExportPersonalDataController::class)->name('privacy.export');
 });
 
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'can:admin'])->group(function () {
+    Route::livewire('users', 'pages::admin.users')->name('users');
+});
+
 Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class, EnsureTeamIsSubscribed::class])
     ->group(function () {

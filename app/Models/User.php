@@ -64,6 +64,16 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * Determine whether the user may use the admin area: their address is
+     * listed in ADMIN_EMAILS and they have proved they own it.
+     */
+    public function isAdmin(): bool
+    {
+        return $this->hasVerifiedEmail()
+            && in_array(strtolower($this->email), config('admin.emails'), true);
+    }
+
+    /**
      * Determine whether an admin has given the user Lead2Crm free of charge,
      * and that grant has not run out.
      */

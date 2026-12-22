@@ -8,10 +8,12 @@ use App\Integrations\Drivers\GoToWebinarProvider;
 use App\Integrations\Drivers\SendPulseProvider;
 use App\Integrations\Drivers\ZohoCampaignsProvider;
 use App\Jobs\PushDeliveryContact;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -35,6 +37,15 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureRateLimiting();
         $this->configureBilling();
+        $this->configureAuthorization();
+    }
+
+    /**
+     * The admin area is open only to verified addresses listed in ADMIN_EMAILS.
+     */
+    protected function configureAuthorization(): void
+    {
+        Gate::define('admin', fn (User $user): bool => $user->isAdmin());
     }
 
     /**

@@ -45,6 +45,12 @@
             <flux:spacer />
 
             <flux:sidebar.nav aria-label="{{ __('Account') }}">
+                @can('admin')
+                    <flux:sidebar.item icon="shield-check" :href="route('admin.users')" :current="request()->routeIs('admin.*')" wire:navigate data-test="admin-link">
+                        {{ __('Admin') }}
+                    </flux:sidebar.item>
+                @endcan
+
                 <flux:sidebar.item icon="credit-card" :href="route('billing.show')" :current="request()->routeIs('billing.*')">
                     {{ __('Billing') }}
                 </flux:sidebar.item>
