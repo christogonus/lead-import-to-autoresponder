@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Concerns\HasTeams;
 use App\Enums\BillingPlan;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -36,6 +37,8 @@ class User extends Authenticatable implements PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'complimentary_granted_at' => 'datetime',
+            'complimentary_until' => 'datetime',
         ];
     }
 
@@ -57,7 +60,40 @@ class User extends Authenticatable implements PasskeyUser
      */
     public function hasActiveSubscription(): bool
     {
-        return $this->subscribed();
+        return $this->subscribed() || $this->hasComplimentaryAccess();
+    }
+
+    /**
+     * Determine whether an admin has given the user Lead2Crm free of charge,
+     * and that grant has not run out.
+     */
+    public function hasComplimentaryAccess(): bool
+    {
+        return $this->complimentary_granted_at !== null
+            && ($this->complimentary_until === null || $this->complimentary_until->isFuture());
+    }
+
+    /**
+     * Give the user Lead2Crm free of charge, until the given moment or, with
+     * none, until it is revoked.
+     */
+    public function grantComplimentaryAccess(?CarbonInterface $until = null): void
+    {
+        $this->forceFill([
+            'complimentary_granted_at' => now(),
+            'complimentary_until' => $until,
+        ])->save();
+    }
+
+    /**
+     * End the user's complimentary access straight away.
+     */
+    public function revokeComplimentaryAccess(): void
+    {
+        $this->forceFill([
+            'complimentary_granted_at' => null,
+            'complimentary_until' => null,
+        ])->save();
     }
 
     /**

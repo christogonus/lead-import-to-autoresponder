@@ -52,6 +52,10 @@ class ExportPersonalData
         ]);
 
         $this->field($stream, 'billing', [
+            'complimentary_access' => $user->complimentary_granted_at === null ? null : [
+                'granted_at' => $this->date($user->complimentary_granted_at),
+                'until' => $this->date($user->complimentary_until),
+            ],
             'subscriptions' => $user->subscriptions()->with('items')->get()->map(fn (Subscription $subscription): array => [
                 'status' => $subscription->status,
                 'prices' => $subscription->items->pluck('price_id')->all(),

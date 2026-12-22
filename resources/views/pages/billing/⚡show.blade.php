@@ -39,7 +39,7 @@ new #[Title('Billing')] class extends Component
             return;
         }
 
-        if ($this->user()->hasActiveSubscription()) {
+        if ($this->user()->subscribed()) {
             Flux::toast(text: __('You are already subscribed. Switch billing cycle below instead.'));
 
             return;
@@ -76,7 +76,7 @@ new #[Title('Billing')] class extends Component
         // relation already loaded on this user is stale by definition.
         $this->user()->load('subscriptions');
 
-        if ($this->user()->hasActiveSubscription()) {
+        if ($this->user()->subscribed()) {
             $this->redirectRoute('dashboard', ['current_team' => $this->user()->currentTeam ?? $this->user()->personalTeam()]);
         }
     }
@@ -437,6 +437,17 @@ new #[Title('Billing')] class extends Component
             </p>
         </div>
     @else
+        @if ($this->user()->hasComplimentaryAccess())
+            <flux:callout variant="success" icon="gift" class="mt-8" data-test="complimentary-access">
+                <flux:callout.heading>{{ __('You have complimentary access') }}</flux:callout.heading>
+                <flux:callout.text>
+                    {{ $this->user()->complimentary_until
+                        ? __('Lead2Crm is on us until :date. Nothing is charged; subscribe below if you want to keep going after that.', ['date' => $this->user()->complimentary_until->format('j F Y')])
+                        : __('Lead2Crm is on us, with no end date. Nothing is charged.') }}
+                </flux:callout.text>
+            </flux:callout>
+        @endif
+
         {{-- Choose a plan --}}
         <div x-data="{ cycle: 'yearly' }" class="mt-8">
             <fieldset>
